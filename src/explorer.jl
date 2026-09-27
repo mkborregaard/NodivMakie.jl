@@ -245,7 +245,7 @@ _default_metric(res) = :gnd
 # The nodes marked by default: Nodiv's `divergent_nodes`, with its default threshold,
 # ranked by the metric shown where `divergent_nodes` supports it
 function _default_nodes(res::Nodiv.NodeMetrics, metric)
-    by = metric isa Symbol && metric in (:rms, :pval, :gnd) ? metric : :rms
+    by = metric isa Symbol && metric in (:rms, :gnd) ? metric : :rms
     return divergent_nodes(res; by)
 end
 _default_nodes(res::Nodiv.NodeAnalysis, metric) = divergent_nodes(res)
@@ -267,14 +267,14 @@ node, just like clicking it on the tree, and the node shown has a ring. With few
 three marked nodes, or `ordination = false`, the cell shows the clade map instead.
 
 Keyword arguments:
-- `metric`: a field of `res` (`:rms`, `:gnd`, `:pval`, `:ses`, ...) or a Dict of node =>
+- `metric`: a field of `res` (`:rms`, `:gnd`, `:sd`, ...) or a Dict of node =>
   value. Default `:rms` for a `NodeMetrics`, `:gnd` for a `NodeAnalysis` (Nodiv's defaults).
 - `nodes`: the nodes to mark. Default: the divergent nodes, `divergent_nodes(res)` with
-  Nodiv's default threshold, ranked by `metric` when that is `:rms`, `:pval` or `:gnd`.
+  Nodiv's default threshold, ranked by `metric` when that is `:rms` or `:gnd`.
   Pass `divergent_nodes(res; threshold=...)` for another threshold, or `:all` for every
   node with an SOS.
 - `node`: the node shown first; default the most divergent marked node (highest metric
-  value, lowest for `:pval`)
+  value)
 - `treetype = :fan`, `showtips = false`, `colormap = :YlOrRd`, `colorrange = automatic`,
   `markersize = 14`, `strokewidth = 1`, `strokecolor = :gray20` (the marker outline):
   passed to `treeplot`, as is everything in `treekw = (;)`. The branch colours are set by
