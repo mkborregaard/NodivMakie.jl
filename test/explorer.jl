@@ -119,15 +119,12 @@
     @test ex.treeplot.tree_layout[].names[ex.treeplot.shown[]] == ["n2"]
     fig, ex = node_explorer(asm, tree, res; nodes=:all)
     @test keys(shownvals(ex)) == Set(keys(sos))
-    # a NodeMetrics: RMS-SOS by default, divergent by RMS > 1.5; :pval starts at the lowest
-    zeros_ = Dict(n => 0.0 for n in keys(sos))
+    # a NodeMetrics: RMS-SOS by default, divergent by RMS > 1.5
     nm = NodeMetrics(
         res.nodes,
         res.gnd,
         Dict("root" => 1.0, "n1" => 2.5, "n2" => 1.8, "n3" => 1.2),
-        zeros_,
-        zeros_,
-        Dict("root" => 0.5, "n1" => 0.01, "n2" => 0.03, "n3" => 0.2),
+        Dict("root" => 0.2, "n1" => 0.4, "n2" => 0.9, "n3" => 0.1),
         Dict(n => 1.0 for n in keys(sos)),
         sos,
     )
@@ -135,9 +132,10 @@
     @test keys(shownvals(ex)) == Set(["n1", "n2"])
     @test ex.panel.node[] == "n1"
     @test startswith(ex.status[], "n1   rms = 2.5")
-    fig, ex = node_explorer(asm, tree, nm; metric=:pval)
-    @test keys(shownvals(ex)) == Set(["n1", "n2"])      # divergent by pval < 0.05
-    @test ex.panel.node[] == "n1"                        # lowest p
+    # another field colours the nodes marked by RMS, and picks the node shown first
+    fig, ex = node_explorer(asm, tree, nm; metric=:sd)
+    @test keys(shownvals(ex)) == Set(["n1", "n2"])
+    @test ex.panel.node[] == "n2"
     @test_throws ArgumentError node_explorer(asm, tree, res; nodes=["a"])
 
     # only some nodes, another metric
