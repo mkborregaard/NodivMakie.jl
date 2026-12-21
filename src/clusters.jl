@@ -77,55 +77,63 @@ end
     sos_cluster_heatmap(clusters; title="", labelsize=9, figure=(;)) -> Figure
 
 The clustering of an `SOSClusters` (from Nodiv's `sos_clusters`) as a heatmap of the
-similarity `|r|` of the nodes' SOS maps, in the order of the dendrogram, which is drawn on
-the left. Genuine groups, if any, show as dense blocks on the diagonal against a uniform
-background. The clusters of more than one node are outlined on the diagonal, with their
-number and colour from [`cluster_tree`](@ref).
+similarity `|r|` of the nodes' SOS maps, in the clusters' display order. When the clusters
+are a cut of a dendrogram, that is the order of its leaves, and the dendrogram is drawn on
+the left; clusters refined beyond a cut (a coverage rule or `refine` in `sos_clusters`)
+have no dendrogram, and the heatmap is drawn alone. Genuine groups, if any, show as dense
+blocks on the diagonal against a uniform background. The clusters of more than one node
+are outlined on the diagonal, with their number and colour from [`cluster_tree`](@ref).
 
-The node names are on both axes; the leaf order, bottom to top, is
-`clusters.nodes[clusters.hclust.order]`. For many nodes, make the figure larger or
+The node names are on both axes; the order, bottom to top, is
+`clusters.nodes[clusters.order]`. For many nodes, make the figure larger or
 `labelsize` smaller. `figure` holds attributes for the figure.
 """
 function sos_cluster_heatmap(clusters::SOSClusters; title="", labelsize=9, figure=(;))
-    hc = clusters.hclust
-    ord = hc.order
-    labs = clusters.nodes[ord]                  # Node names in dendrogram-leaf order
+    hc = clusters.hclust                        # `nothing` for refined clusters
+    ord = clusters.order                        # Every cluster contiguous
+    labs = clusters.nodes[ord]                  # Node names in display order
     S = sos_similarity.(clusters.distances)[ord, ord]  # Similarity |r|, reordered to match
     n = length(labs)
     grp = [clusters.groups[node] for node in labs]  # Cluster of each leaf, in leaf order
 
     fig = Figure(; size=(1300, 1150), figure...)
-    Label(fig[0, 1:3], title; fontsize=18, font=:bold)
-    # The dendrogram on the left, its leaves (height 0) against the heatmap; its heights,
-    # the distances sqrt(1 - r^2), are drawn at negative x and ticked with their |r|
-    simticks = [1, 0.9, 0.8, 0.6, 0]
-    dend = Axis(
-        fig[1, 1];
-        xlabel="|r|",
-        xticks=(-sqrt.(1 .- simticks .^ 2), string.(simticks)),
-        xgridvisible=false,
-        ygridvisible=false,
-        yticksvisible=false,
-        yticklabelsvisible=false,
-        leftspinevisible=false,
-        topspinevisible=false,
-        rightspinevisible=false,
-    )
+    col = hc === nothing ? 1 : 2                # The heatmap's column
+    Label(fig[0, 1:(col + 1)], title; fontsize=18, font=:bold)
     hm = Axis(
-        fig[1, 2];
+        fig[1, col];
         xticks=(1:n, labs),
         yticks=(1:n, labs),
         xticklabelrotation=pi / 2,
         xticklabelsize=labelsize,
         yticklabelsize=labelsize,
     )
-    # Leaf hc.order[k] at y = k, lined up with heatmap row k; each merge at its height
-    dendrogram!(dend, _dendrogram_nodes(hc); absolute=true, rotation=:right, color=:black)
+    if hc !== nothing
+        # The dendrogram on the left, its leaves (height 0) against the heatmap; its
+        # heights, the distances sqrt(1 - r^2), are drawn at negative x and ticked with
+        # their |r|
+        simticks = [1, 0.9, 0.8, 0.6, 0]
+        dend = Axis(
+            fig[1, 1];
+            xlabel="|r|",
+            xticks=(-sqrt.(1 .- simticks .^ 2), string.(simticks)),
+            xgridvisible=false,
+            ygridvisible=false,
+            yticksvisible=false,
+            yticklabelsvisible=false,
+            leftspinevisible=false,
+            topspinevisible=false,
+            rightspinevisible=false,
+        )
+        # Leaf hc.order[k] at y = k, lined up with heatmap row k; each merge at its height
+        dendrogram!(
+            dend, _dendrogram_nodes(hc); absolute=true, rotation=:right, color=:black
+        )
+    end
     h = heatmap!(hm, 1:n, 1:n, S; colormap=:viridis, colorrange=(0, 1))
-    Colorbar(fig[1, 3], h; label="|r|")
+    Colorbar(fig[1, col + 1], h; label="|r|")
 
     colors = cluster_colors(length(clusters.labels))
-    for (c, i) in clusters.labels               # Cut clusters are contiguous in `ord`
+    for (c, i) in clusters.labels               # Clusters are contiguous in `ord`
         rows = findall(==(c), grp)
         lo, hi = extrema(rows)
         box = Rect2d(lo - 0.5, lo - 0.5, hi - lo + 1, hi - lo + 1)
@@ -145,9 +153,11 @@ function sos_cluster_heatmap(clusters::SOSClusters; title="", labelsize=9, figur
         )
     end
 
-    linkyaxes!(dend, hm)
-    xlims!(dend, -1.02maximum(hc.heights), 0)
     limits!(hm, 0.5, n + 0.5, 0.5, n + 0.5)
-    colsize!(fig.layout, 1, Relative(0.20))
+    if hc !== nothing
+        linkyaxes!(dend, hm)
+        xlims!(dend, -1.02maximum(hc.heights), 0)
+        colsize!(fig.layout, 1, Relative(0.20))
+    end
     return fig
 end

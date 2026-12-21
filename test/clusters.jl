@@ -12,6 +12,7 @@
     fig = sos_cluster_heatmap(c; title="clusters")
     @test fig isa Figure
     hm = only(filter(x -> x isa Axis && x.yticks[] isa Tuple, fig.content))
+    @test c.order == c.hclust.order
     @test hm.yticks[][2] == nodes[c.hclust.order]
     heat = only(filter(x -> x isa Heatmap, hm.scene.plots))
     @test heat[3][] ≈ sos_similarity.(D)[c.hclust.order, c.hclust.order]
@@ -26,6 +27,20 @@
     pts = filter(q -> all(isfinite, q), reduce(vcat, map(linepoints, dend.scene.plots)))
     @test Set(round.(first.(pts); digits=9)) == Set([0; -c.hclust.heights])
     @test Set(round(Int, q[2]) for q in pts if abs(q[1]) < 1e-6) == Set(1:length(nodes))
+    @test size(Makie.colorbuffer(fig)) != (0, 0)
+
+    # Refined clusters have no dendrogram: the heatmap alone, in their display order
+    rng = Xoshiro(1)
+    base = randn(rng, 50)
+    sos = Dict("a$i" => base .+ 0.2 .* randn(rng, 50) for i in 1:3)
+    sos["b"] = randn(rng, 50)
+    refined = sos_clusters(sos, sort(collect(keys(sos))); simcut=0.7, refine=true)
+    @test refined.hclust === nothing
+    fig = sos_cluster_heatmap(refined; title="refined")
+    hm = only(filter(x -> x isa Axis && x.yticks[] isa Tuple, fig.content))
+    @test hm.yticks[][2] == refined.nodes[refined.order]
+    @test count(x -> x isa Axis, fig.content) == 1
+    @test count(x -> x isa Poly, hm.scene.plots) == 2
     @test size(Makie.colorbuffer(fig)) != (0, 0)
 
     fig, ax, p = cluster_tree(tree, c; title="on the tree")
